@@ -10,7 +10,11 @@ from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.fimer.const import CONF_POWER_CONTROL, DOMAIN
 from custom_components.fimer.issues import ISSUE_POWER_CONTROL_UNSUPPORTED, issue_id
-from homeassistant.components.number import ATTR_VALUE, DOMAIN as NUMBER_DOMAIN, SERVICE_SET_VALUE
+from homeassistant.components.number import (
+    DOMAIN as NUMBER_DOMAIN,
+    NumberService,
+    NumberServiceArgument,
+)
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
@@ -82,7 +86,10 @@ async def test_number_and_switch(
 
     # a new value while disabled only stores the value
     await hass.services.async_call(
-        NUMBER_DOMAIN, SERVICE_SET_VALUE, {ATTR_ENTITY_ID: NUMBER, ATTR_VALUE: 70}, blocking=True
+        NUMBER_DOMAIN,
+        NumberService.SET_VALUE,
+        {ATTR_ENTITY_ID: NUMBER, NumberServiceArgument.VALUE: 70},
+        blocking=True,
     )
     assert mock_unit.holding[PCT] == 70
     assert mock_unit.holding[ENA] == 0
@@ -98,7 +105,10 @@ async def test_number_and_switch(
     # a new value while enabled re-asserts the flag
     mock_unit.holding[ENA] = 0
     await hass.services.async_call(
-        NUMBER_DOMAIN, SERVICE_SET_VALUE, {ATTR_ENTITY_ID: NUMBER, ATTR_VALUE: 50}, blocking=True
+        NUMBER_DOMAIN,
+        NumberService.SET_VALUE,
+        {ATTR_ENTITY_ID: NUMBER, NumberServiceArgument.VALUE: 50},
+        blocking=True,
     )
     assert (mock_unit.holding[PCT], mock_unit.holding[ENA]) == (50, 1)
 
@@ -130,8 +140,8 @@ async def test_refused_write_raises(
     with pytest.raises(HomeAssistantError, match="illegal data address"):
         await hass.services.async_call(
             NUMBER_DOMAIN,
-            SERVICE_SET_VALUE,
-            {ATTR_ENTITY_ID: NUMBER, ATTR_VALUE: 30},
+            NumberService.SET_VALUE,
+            {ATTR_ENTITY_ID: NUMBER, NumberServiceArgument.VALUE: 30},
             blocking=True,
         )
     # the flag did not change although the card said it did not: a write error
