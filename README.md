@@ -1,7 +1,7 @@
 # FIMER (ABB / Power-One)
 
 <!-- BEGIN SHARED:repo-sync:badges -->
-<!-- Synced by repo-sync on 2026-11-06 -->
+<!-- Synced by repo-sync on 2027-01-01 -->
 
 [![GitHub Release](https://img.shields.io/github/v/release/alexdelprete/ha-fimer?style=for-the-badge)](https://github.com/alexdelprete/ha-fimer/releases)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-donate-yellow?style=for-the-badge&logo=buy-me-a-coffee)](https://www.buymeacoffee.com/alexdelprete)
@@ -72,7 +72,9 @@ firmware defect; update it to 2.0.1 or later.
 The inverter must be awake while you set it up: a PVI without grid power answers nothing at night.
 
 <!-- BEGIN SHARED:repo-sync:installation -->
-<!-- Synced by repo-sync on 2026-11-06 -->
+<!-- Synced by repo-sync on 2027-01-01 -->
+
+<!-- ha-marketplace:exclude-start -->
 
 ## Installation
 
@@ -95,6 +97,8 @@ integration is not listed in the catalog, add the repository by link:
 1. Extract the `custom_components/fimer` folder
 1. Copy it to your Home Assistant `config/custom_components/` directory
 1. Restart Home Assistant
+
+<!-- ha-marketplace:exclude-end -->
 
 <!-- END SHARED:repo-sync:installation -->
 
@@ -407,7 +411,7 @@ Deleting the entry removes its devices and entities. If the entry took over an e
 that one is not restored.
 
 <!-- BEGIN SHARED:repo-sync:contributing -->
-<!-- Synced by repo-sync on 2026-11-06 -->
+<!-- Synced by repo-sync on 2027-01-01 -->
 
 ## Contributing
 
@@ -429,7 +433,7 @@ Home Assistant instance) and the Windows caveats.
 <!-- END SHARED:repo-sync:contributing -->
 
 <!-- BEGIN SHARED:repo-sync:license -->
-<!-- Synced by repo-sync on 2026-11-06 -->
+<!-- Synced by repo-sync on 2027-01-01 -->
 
 ## License
 
