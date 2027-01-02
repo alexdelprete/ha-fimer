@@ -6,7 +6,12 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
-from modbus_connection import ModbusConnectionError
+from modbus_connection import (
+    GatewayTargetError,
+    ModbusConnectionError,
+    ModbusError,
+    ModbusTimeoutError,
+)
 from modbus_connection.mock import MockModbusUnit
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
@@ -83,3 +88,49 @@ async def test_unexpected_error_is_a_failed_poll(
     assert "Unexpected error fetching" not in caplog.text  # HA's own traceback path
     assert "unexpected RuntimeError: boom" in caplog.text
     assert init_integration.runtime_data.coordinator.outage.failures == 1
+
+
+@pytest.mark.parametrize(
+    "error", [ModbusConnectionError("asleep"), ModbusTimeoutError("asleep"), GatewayTargetError()]
+)
+async def test_outage_is_logged_once_at_info(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_unit: MockModbusUnit,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+    error: ModbusError,
+) -> None:
+    """An inverter that cannot be reached is not an error in the log, and is logged once."""
+    caplog.set_level("INFO")
+    caplog.clear()
+    mock_unit.fail_requests(error)
+    await _poll(hass, freezer)
+    await _poll(hass, freezer)
+
+    assert not init_integration.runtime_data.coordinator.last_update_success
+    messages = [
+        (record.levelname, record.getMessage())
+        for record in caplog.records
+        if record.name.endswith(".coordinator") and "unavailable" in record.getMessage()
+    ]
+    assert len(messages) == 1
+    assert messages[0][0] == "INFO"
+    assert "Error reading the inverter" in messages[0][1]
+    assert not [record for record in caplog.records if record.levelname == "ERROR"]
+
+
+async def test_other_failures_are_logged_as_errors(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_unit: MockModbusUnit,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An inverter that answers with something unusable is logged as an error."""
+    caplog.clear()
+    mock_unit.fail_requests(ModbusError("garbled"))
+    await _poll(hass, freezer)
+    errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+    assert len(errors) == 1
+    assert "garbled" in errors[0]

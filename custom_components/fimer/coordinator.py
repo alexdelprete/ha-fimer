@@ -11,7 +11,12 @@ from datetime import datetime, timedelta
 import logging
 from typing import TYPE_CHECKING, Any
 
-from modbus_connection import ModbusError
+from modbus_connection import (
+    GatewayPathUnavailableError,
+    GatewayTargetError,
+    ModbusConnectionError,
+    ModbusError,
+)
 
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant, callback
@@ -19,7 +24,11 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, Ho
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+    UpdateFailedUnreachable,
+)
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -43,7 +52,12 @@ from .issues import (
     async_delete_entry_issue,
     format_device_list,
 )
-from .pyfimer import FimerAuthenticationError, FimerError, FimerUnsupportedFirmwareError
+from .pyfimer import (
+    FimerAuthenticationError,
+    FimerConnectionError,
+    FimerError,
+    FimerUnsupportedFirmwareError,
+)
 from .pyfimer.modbus import Controls, FimerModbusInverter, SunSpecError, SunSpecMapShiftError
 from .pyfimer.rest import DEVICE_TYPE_DATALOGGER as REST_DATALOGGER, FimerRestLogger
 
@@ -54,6 +68,26 @@ _LOGGER = logging.getLogger(__name__)
 
 type FimerData = dict[str, Any]
 """Readings keyed by pyfimer point name."""
+
+# The link is down or nothing answers, also behind the datalogger's Modbus gateway, as for an
+# inverter asleep at night; a Modbus timeout is an OSError too
+_UNREACHABLE = (
+    FimerConnectionError,
+    GatewayPathUnavailableError,
+    GatewayTargetError,
+    ModbusConnectionError,
+    OSError,
+)
+
+
+def _update_failed(error: str, cause: BaseException) -> UpdateFailed:
+    """Return the exception of a failed poll; Home Assistant logs an outage at INFO only."""
+    failure = UpdateFailedUnreachable if isinstance(cause, _UNREACHABLE) else UpdateFailed
+    return failure(
+        translation_domain=DOMAIN,
+        translation_key="update_failed",
+        translation_placeholders={"error": error},
+    )
 
 
 class FimerCoordinator(DataUpdateCoordinator[FimerData]):
@@ -140,11 +174,7 @@ class FimerCoordinator(DataUpdateCoordinator[FimerData]):
             )
             self.update_interval = timedelta(seconds=ERROR_SCAN_INTERVAL)
         await self.outage.async_failure(error)
-        raise UpdateFailed(
-            translation_domain=DOMAIN,
-            translation_key="update_failed",
-            translation_placeholders={"error": error},
-        ) from cause
+        raise _update_failed(error, cause) from cause
 
     async def _refresh(self) -> None:
         """Discover on first use, then refresh; re-discover once on a map shift."""
@@ -208,18 +238,10 @@ class FimerSettingsCoordinator(DataUpdateCoordinator[FimerData]):
             controls = self._controls()
             await controls.async_update()
         except (ModbusError, SunSpecError, FimerError, TimeoutError, OSError) as err:
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="update_failed",
-                translation_placeholders={"error": str(err)},
-            ) from err
+            raise _update_failed(str(err), err) from err
         except Exception as err:
             _LOGGER.debug("Unexpected error reading the controls", exc_info=True)
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="update_failed",
-                translation_placeholders={"error": f"unexpected {type(err).__name__}: {err}"},
-            ) from err
+            raise _update_failed(f"unexpected {type(err).__name__}: {err}", err) from err
         return controls.values()
 
     async def async_apply_power_limit(
@@ -357,11 +379,7 @@ class FimerRestCoordinator(DataUpdateCoordinator[FimerRestData]):
             )
             self.update_interval = timedelta(seconds=ERROR_SCAN_INTERVAL)
         await self.outage.async_failure(error)
-        raise UpdateFailed(
-            translation_domain=DOMAIN,
-            translation_key="update_failed",
-            translation_placeholders={"error": error},
-        ) from cause
+        raise _update_failed(error, cause) from cause
 
     @callback
     def async_seed_known_devices(self) -> None:

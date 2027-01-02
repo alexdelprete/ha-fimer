@@ -4,6 +4,7 @@
   "categories": ["energy.solar_batteries"],
   "codeowners": ["@alexdelprete"],
   "config_flow": true,
+  "connectivity": ["modbus", "network"],
   "dependencies": ["modbus"],
   "documentation": "https://github.com/alexdelprete/ha-fimer",
   "integration_type": "device",
